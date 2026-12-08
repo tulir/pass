@@ -233,6 +233,7 @@ tmpdir() {
 
 }
 GETOPT="getopt"
+OATH="oathtool"
 SHRED="shred -f -z"
 BASE64="base64"
 
@@ -659,6 +660,47 @@ cmd_git() {
 	fi
 }
 
+cmd_otp() {
+	local opts
+	opts="$($GETOPT -o c,r -l clip,raw -n "$PROGRAM" -- "$@")"
+	local err=$?
+	eval set -- "$opts"
+	while true; do case $1 in
+		-c|--clip) clip=1; shift ;;
+		-r|--raw) raw=1; shift ;;
+		--) shift; break ;;
+	esac done
+
+	[[ $err -ne 0 ]] && die "Usage: $PROGRAM $COMMAND [--clip,-c] [pass-name]"
+
+	local path="$1"
+	local passfile="$PREFIX/$path.gpg"
+	check_sneaky_paths "$path"
+	if [[ -f $passfile ]]; then
+		local pass="$($GPG -d "${GPG_OPTS[@]}" "$passfile" | grep "OTP: " | sed "s/^.*: //")"
+		[[ -n $pass ]] || die "Error: No OTP key found from $path."
+
+		local otpkey=$($OATH --base32 --totp "$pass")
+		local seconds=$(expr 30 - $(date +%s) % 30)
+
+		if [[ $clip -eq 0 ]]; then
+			if [[ $raw -eq 0 ]]; then
+				echo -n "One-time password: "
+			fi
+			echo $otpkey
+		else
+			clip "$otpkey" "OTP for $path"
+		fi
+		if [[ $raw -eq 0 ]]; then
+			echo "The password will expire in $seconds seconds"
+		else
+			echo $seconds
+		fi
+	else
+		die "Error: $path is not in the password store."
+	fi
+}
+
 cmd_extension_or_show() {
 	if ! cmd_extension "$@"; then
 		COMMAND="show"
@@ -706,6 +748,7 @@ case "$1" in
 	rename|mv) shift;		cmd_copy_move "move" "$@" ;;
 	copy|cp) shift;			cmd_copy_move "copy" "$@" ;;
 	git) shift;			cmd_git "$@" ;;
+	otp) shift;			cmd_otp "$@" ;;
 	*)				cmd_extension_or_show "$@" ;;
 esac
 exit 0

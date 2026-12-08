@@ -113,3 +113,6 @@ complete -c $PROG -f -n '__fish_pass_uses_command grep' -a '(begin
     set -e cmd[1 2] # Drop "pass grep".
     complete -C"grep $cmd"
 end)'
+
+complete -c $PROG -f -n '__fish_pass_needs_command' -a otp -d 'Command: generate a totp key'
+complete -c $PROG -f -n '__fish_pass_uses_command otp' -s c -l clip -d 'Put the totp key in clipboard'
