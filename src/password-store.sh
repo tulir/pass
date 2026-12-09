@@ -158,7 +158,14 @@ clip() {
 	if [[ -n $WAYLAND_DISPLAY ]] && command -v wl-copy &> /dev/null; then
 		local primary=""
 		[[ $X_SELECTION == primary ]] && primary="--primary"
-		echo -n "$1" | timeout --preserve-status "$CLIP_TIME" wl-copy $primary --type text/plain --sensitive --foreground 2>/dev/null & disown
+		local before="" types
+		if types="$(wl-paste $primary --list-types 2>/dev/null)" && ! grep -Fxq 'x-kde-passwordManagerHint' <<< "$types"; then
+			before="$(wl-paste $primary -n 2>/dev/null | $BASE64)"
+		fi
+		(
+			echo -n "$1" | timeout --preserve-status "$CLIP_TIME" wl-copy $primary --type text/plain --sensitive --foreground
+			[[ $(wl-paste $primary -n | $BASE64) == $(echo -n "$1" | $BASE64) ]] && echo "$before" | $BASE64 -d | wl-copy $primary --type text/plain
+		) >/dev/null 2>&1 & disown
 	elif [[ -n $DISPLAY ]] && command -v xclip &> /dev/null; then
 		local copy_cmd=( xclip -selection "$X_SELECTION" )
 		local paste_cmd=( xclip -o -selection "$X_SELECTION" )
